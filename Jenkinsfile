@@ -37,7 +37,7 @@ pipeline {
                         docker build -t "$IMAGE_SERVER:$BUILD_NUMBER" server
                         docker run --rm \
                             -v /var/run/docker.sock:/var/run/docker.sock \
-                            aquasec/trivy:0.76.2 image \
+                            aquasec/trivy:0.76.2 image --severity HIGH,CRITICAL --exit-code 1 \
                             "$IMAGE_SERVER:$BUILD_NUMBER" > trivy_server.txt
                         cat trivy_server.txt
                         echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
@@ -66,7 +66,7 @@ pipeline {
                         docker build -t "$IMAGE_CLIENT:$BUILD_NUMBER" client
                         docker run --rm \
                             -v /var/run/docker.sock:/var/run/docker.sock \
-                            aquasec/trivy:0.76.2 image \
+                            aquasec/trivy:0.76.2 image --severity HIGH,CRITICAL --exit-code 1 \
                             "$IMAGE_CLIENT:$BUILD_NUMBER" > trivy_client.txt
                         cat trivy_client.txt
                         echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
