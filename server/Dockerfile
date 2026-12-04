@@ -13,7 +13,8 @@ COPY package*.json ./
 
 # 4. Installer les dépendances (npm ci si package-lock.json existe)
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
-
+# Suppression de npm (inutile à l'exécution, contient des vulnérabilités)
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # 5. Copier le reste du code du serveur
 COPY . .
 
@@ -25,4 +26,4 @@ ENV PORT=9000 \
 EXPOSE 9000
 
 # 8. Démarrage (le script "start" doit lancer "node <fichier>", pas nodemon)
-CMD ["npm", "start"]
+CMD ["node", "server.js"]
