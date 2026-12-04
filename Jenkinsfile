@@ -1,3 +1,4 @@
+// TP3 : pipeline Docker (server + client)
 pipeline {
     agent any
     options { skipDefaultCheckout(true) }
