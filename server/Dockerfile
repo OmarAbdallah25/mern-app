@@ -2,6 +2,9 @@
 # 1. Image de base légère
 FROM node:lts-alpine
 
+# Mise à jour des paquets Alpine (correctifs de sécurité)
+RUN apk upgrade --no-cache
+
 # 2. Répertoire de travail dans le conteneur
 WORKDIR /app
 
