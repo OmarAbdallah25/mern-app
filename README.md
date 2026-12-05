@@ -151,3 +151,58 @@ Voir `.env.example`. Aucun secret n'est publié dans le dépôt.
 ## Captures d'écran
 
 Les captures sont dans le dossier `screenshots/`.
+
+---
+
+# TP3 : CI Docker — Partie 1 : Jenkins
+
+Pipeline `Jenkinsfile` : build des images, scan Trivy, push sur Docker Hub
+(`omarabdallah25/mern-server`, `omarabdallah25/mern-client`).
+
+| Stage | Rôle |
+|-------|------|
+| `Checkout` | Récupère le code depuis GitHub (credential `github_ssh`) |
+| `SERVER : build, scan, push` | Exécuté seulement si `server/**` ou `Jenkinsfile` change |
+| `CLIENT : build, scan, push` | Exécuté seulement si `client/**` ou `Jenkinsfile` change |
+| `post always` | Archive `trivy_*.txt`, `docker logout`, supprime les images locales |
+
+- Déclenchement : `pollSCM('H/5 * * * *')`.
+- Tag des images : `BUILD_NUMBER`.
+- Secrets : credentials Jenkins `dockerhub` (token Docker Hub) et `github_ssh`, jamais dans le dépôt.
+
+### 1. Credentials Jenkins
+
+![Credentials](screenshots/tp3-jenkins/1-credentials.png)
+
+### 2. Build #3 : premier build complet et rapports Trivy archivés
+
+![Build 3](screenshots/tp3-jenkins/2-build3-artefacts-trivy.png)
+
+### 3. Build #4 : exécution sélective (seul `server/` a changé, CLIENT ignoré)
+
+Correctif : `RUN apk upgrade --no-cache` dans `server/Dockerfile`.
+
+![Build 4](screenshots/tp3-jenkins/3-build4-selectif-server.png)
+
+### 4. Build #5 : push bloqué par Trivy
+
+Ajout de `--severity HIGH,CRITICAL --exit-code 1`. Des vulnérabilités HIGH/CRITICAL
+restent : le script s'arrête (`set -eu`) et l'image **n'est pas poussée**.
+
+![Build 5](screenshots/tp3-jenkins/4-build5-push-bloque.png)
+
+### 5. Build #6 : vulnérabilités corrigées, push autorisé
+
+Correctifs : `npm audit fix` (express, body-parser, proxy-addr, qs, ip-address…)
+et suppression de npm dans l'image finale (`CMD ["node", "server.js"]`).
+
+![Build 6](screenshots/tp3-jenkins/5-build6-corrige.png)
+
+### Évolution des vulnérabilités (image serveur)
+
+| Build | Action | Vulnérabilités | Résultat |
+|-------|--------|----------------|----------|
+| #3 | Image initiale | 67 (dont 1 CRITICAL) | push |
+| #4 | `apk upgrade` | 39 | push |
+| #5 | Blocage HIGH/CRITICAL | 39 | **bloqué** |
+| #6 | `npm audit fix` + suppression de npm | **0** | push |
