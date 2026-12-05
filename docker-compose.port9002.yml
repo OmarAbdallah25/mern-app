@@ -1,0 +1,9 @@
+# Port 9000 deja occupe sur cette machine : l'API est publiee sur 9002.
+services:
+  server:
+    ports: !override
+      - "9002:9000"
+  client:
+    build:
+      args:
+        REACT_APP_API_URL: http://localhost:9002

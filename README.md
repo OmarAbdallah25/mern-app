@@ -148,9 +148,60 @@ docker compose down -v     # supprime aussi le volume (perte des données)
 
 Voir `.env.example`. Aucun secret n'est publié dans le dépôt.
 
-## Captures d'écran
+## Captures d'écran (TP2)
 
-Les captures sont dans le dossier `screenshots/`.
+> **Note sur le port** : sur la machine de test, le port 9000 était déjà utilisé par un autre projet.
+> L'API a donc été publiée sur le port **9002** (`-p 9002:9000`), et le client a été construit avec
+> `REACT_APP_API_URL=http://localhost:9002`. Avec Docker Compose, le fichier `docker-compose.port9002.yml`
+> applique ce changement sans modifier `docker-compose.yml`. Dans le conteneur, le serveur écoute toujours sur 9000.
+
+### 1. Construction des images
+
+![Build serveur](screenshots/tp2/01-build-server.png)
+
+![Build client](screenshots/tp2/02-build-client.png)
+
+### 2. Réseau, volume et MongoDB
+
+![Réseau et volume](screenshots/tp2/03-reseau-volume-mongodb.png)
+
+### 3. Lancement du serveur et du client
+
+![Run](screenshots/tp2/04-run-server-client.png)
+
+### 4. Vérification : conteneurs, connexion à MongoDB, API
+
+![Vérification](screenshots/tp2/05-verification.png)
+
+### 5. Application React
+
+![Liste](screenshots/tp2/06-app-liste.png)
+
+### 6. Test de bout en bout : ajout d'un enregistrement depuis l'interface
+
+![Formulaire](screenshots/tp2/07-app-create.png)
+
+L'enregistrement `Ali` apparaît dans la liste :
+
+![Liste après ajout](screenshots/tp2/08-app-liste-apres-ajout.png)
+
+Et il est bien présent dans MongoDB :
+
+![MongoDB](screenshots/tp2/09-mongodb-find.png)
+
+### 7. Docker Compose
+
+![Compose up](screenshots/tp2/10-compose-up.png)
+
+![Compose ps et logs](screenshots/tp2/11-compose-ps-logs.png)
+
+### 8. Test de persistance (`down` puis `up`)
+
+![Persistance](screenshots/tp2/12-persistance.png)
+
+Les données sont toujours affichées après le redémarrage :
+
+![Après redémarrage](screenshots/tp2/13-app-apres-redemarrage.png)
 
 ---
 
