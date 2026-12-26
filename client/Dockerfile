@@ -17,7 +17,9 @@ COPY . .
 # 6. URL de l'API utilisée PAR LE NAVIGATEUR (injectée au moment du build).
 #    Le navigateur tourne sur ta machine : il doit viser localhost:9000,
 #    PAS http://server:9000 (ce nom n'existe que dans le réseau Docker).
-ARG REACT_APP_API_URL=http://localhost:9000
+ARG REACT_APP_SERVER_URL
+ARG REACT_APP_API_URL=${REACT_APP_SERVER_URL:-http://localhost:9000}
+ENV REACT_APP_SERVER_URL=$REACT_APP_SERVER_URL
 ENV REACT_APP_API_URL=$REACT_APP_API_URL
 
 # 7. Construire l'application React (génère le dossier build/)

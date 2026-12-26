@@ -257,3 +257,158 @@ et suppression de npm dans l'image finale (`CMD ["node", "server.js"]`).
 | #4 | `apk upgrade` | 39 | push |
 | #5 | Blocage HIGH/CRITICAL | 39 | **bloqué** |
 | #6 | `npm audit fix` + suppression de npm | **0** | push |
+
+---
+
+# TP4 : Déploiement avec Kubernetes
+
+Déploiement de l'application MERN sur le cluster Kubernetes local de Docker Desktop (1 nœud).
+Tous les manifestes sont dans le dossier `k8s/`.
+
+```
+Navigateur ──► localhost:30002 ──► client-service ──► 3 Pods client
+Navigateur ──► localhost:30001 ──► server-service ──► 3 Pods server ──► mongodb-service ──► 1 Pod mongodb
+```
+
+| Fichier | Objet | Rôle |
+|---------|-------|------|
+| `app-configmap.yaml` | ConfigMap | `MONGO_URI`, `REACT_APP_SERVER_URL`, `PORT` |
+| `mongodb-deployment.yaml` | Deployment, 1 réplique | Base de données |
+| `mongodb-service.yaml` | Service `ClusterIP`, 27017 | Accès interne à MongoDB |
+| `server-deployment.yaml` | Deployment, 3 répliques | API Express, port 5000 |
+| `server-service.yaml` | Service `NodePort`, 30001 | Accès à l'API depuis le navigateur |
+| `client-deployment.yaml` | Deployment, 3 répliques | Interface React, port 3000 |
+| `client-service.yaml` | Service `NodePort`, 30002 | Accès à l'interface |
+
+### 1. Construction et publication des images
+
+```bash
+docker build -t omarabdallah25/mern-server:latest ./server
+docker build --build-arg REACT_APP_SERVER_URL=http://localhost:30001 -t omarabdallah25/mern-client:latest ./client
+docker push omarabdallah25/mern-server:latest
+docker push omarabdallah25/mern-client:latest
+```
+
+![Build serveur](screenshots/tp4-k8s/01-build-server.png)
+
+![Build client](screenshots/tp4-k8s/02-build-client.png)
+
+![Push](screenshots/tp4-k8s/03-push-images.png)
+
+**Observation** : le code React lit `REACT_APP_API_URL`, alors que l'énoncé utilise `REACT_APP_SERVER_URL`.
+Le `client/Dockerfile` accepte maintenant les deux ; sans argument, l'API reste `http://localhost:9000` (TP2).
+
+### 2. ConfigMap
+
+```bash
+kubectl apply -f k8s/app-configmap.yaml
+kubectl describe configmap app-configmap
+```
+
+![ConfigMap](screenshots/tp4-k8s/04-configmap.png)
+
+**Observation** : React intègre ses variables **au moment du build**. Modifier `REACT_APP_SERVER_URL`
+dans la ConfigMap ne change donc pas l'interface : il faut reconstruire l'image du client.
+
+### 3. MongoDB
+
+```bash
+kubectl apply -f k8s/mongodb-deployment.yaml
+kubectl apply -f k8s/mongodb-service.yaml
+kubectl get pods -w
+```
+
+![MongoDB apply](screenshots/tp4-k8s/05-mongodb-apply.png)
+
+![MongoDB running](screenshots/tp4-k8s/06-mongodb-running.png)
+
+**Observation** : le Pod reste en `ContainerCreating` pendant le téléchargement de l'image, puis passe à `Running`.
+Le Service donne un nom stable (`mongodb-service`), même si le Pod est remplacé.
+Aucun volume n'est défini : les données sont perdues si le Pod est supprimé.
+
+### 4. Serveur
+
+```bash
+kubectl apply -f k8s/server-deployment.yaml
+kubectl apply -f k8s/server-service.yaml
+kubectl logs -l app=mern-server
+curl http://localhost:30001/record/
+```
+
+![Serveur](screenshots/tp4-k8s/07-server.png)
+
+**Observation** : les 3 Pods sont connectés à MongoDB. L'API répond `[]` car la base est vide.
+
+### 5. Client
+
+```bash
+kubectl apply -f k8s/client-deployment.yaml
+kubectl apply -f k8s/client-service.yaml
+kubectl rollout status deployment/client-deployment
+```
+
+![Client](screenshots/tp4-k8s/08-client-apply.png)
+
+### 6. Vérification
+
+```bash
+kubectl get pods
+kubectl get services
+```
+
+![Pods et services](screenshots/tp4-k8s/09-pods-services.png)
+
+Ajout d'un enregistrement depuis http://localhost:30002 :
+
+![Application](screenshots/tp4-k8s/10-app.png)
+
+L'API retourne le même enregistrement :
+
+![API](screenshots/tp4-k8s/11-api-record.png)
+
+### 7. Mise à l'échelle
+
+```bash
+kubectl scale deployment server-deployment --replicas=5
+kubectl get pods -l app=mern-server
+```
+
+![5 répliques](screenshots/tp4-k8s/12-scaling-5.png)
+
+Test complémentaire : après la suppression d'un Pod, Kubernetes en recrée un pour garder 5 répliques.
+
+![Auto-réparation](screenshots/tp4-k8s/13-auto-reparation.png)
+
+**Observation** : `kubectl scale` ne modifie pas le fichier YAML. Réappliquer `server-deployment.yaml` ramène à 3 répliques.
+
+### 8. Mise à jour progressive (rolling update)
+
+Le titre de la page devient « Record List - Version 2 », puis l'image `v2` est construite et publiée :
+
+```bash
+docker build --build-arg REACT_APP_SERVER_URL=http://localhost:30001 -t omarabdallah25/mern-client:v2 ./client
+docker push omarabdallah25/mern-client:v2
+# k8s/client-deployment.yaml : image: omarabdallah25/mern-client:v2
+kubectl apply -f k8s/client-deployment.yaml
+kubectl rollout status deployment/client-deployment
+```
+
+![Build v2](screenshots/tp4-k8s/14-build-v2.png)
+
+![Push v2](screenshots/tp4-k8s/15-push-v2.png)
+
+![Rolling update](screenshots/tp4-k8s/16-rolling-update.png)
+
+![Application v2](screenshots/tp4-k8s/17-app-v2.png)
+
+**Observation** : les Pods sont remplacés un par un. L'enregistrement est conservé, car le Pod MongoDB n'a pas été touché.
+
+### 9. Nettoyage
+
+```bash
+kubectl delete -f k8s/
+```
+
+![Nettoyage](screenshots/tp4-k8s/18-nettoyage.png)
+
+**Observation** : les Pods passent par l'état `Terminating` avant de disparaître.
