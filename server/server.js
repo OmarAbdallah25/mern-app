@@ -7,7 +7,9 @@ const port = process.env.PORT || 9000;
 
 app.use(cors());
 app.use(express.json());
-app.use(require("./routes/record"));
+const recordRoutes = require("./routes/record");
+app.use("/api", recordRoutes); // TP5 : routes sous /api (Ingress)
+app.use(recordRoutes); // TP2 et TP4 : anciennes routes
 
 app.get("/", function (req, res) {
   res.send("App is running");
