@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: server-service
+spec:
+  # Sur AWS, LoadBalancer crée une adresse publique (NodePort en local)
+  type: LoadBalancer
+  selector:
+    app: mern-server
+  ports:
+    - port: 5000
+      targetPort: 5000

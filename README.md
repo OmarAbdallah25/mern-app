@@ -412,3 +412,62 @@ kubectl delete -f k8s/
 ![Nettoyage](screenshots/tp4-k8s/18-nettoyage.png)
 
 **Observation** : les Pods passent par l'état `Terminating` avant de disparaître.
+
+### 10. Extension : déploiement sur Amazon EKS
+
+Le même TP est refait sur un vrai cluster dans le cloud : Amazon EKS (AWS Academy Learner Lab, région `us-east-1`).
+Les fichiers sont dans le dossier `k8s-eks/`.
+
+| Élément | En local (`k8s/`) | Sur AWS (`k8s-eks/`) |
+|---------|-------------------|----------------------|
+| Cluster | Docker Desktop, 1 nœud | EKS `devops-eks`, 2 nœuds `t3.large` |
+| Images | Docker Hub | Amazon ECR |
+| Accès | Service `NodePort` | Service `LoadBalancer` (adresse publique) |
+
+**Cluster et nœuds**
+
+```bash
+aws eks create-cluster --name devops-eks ...
+aws eks create-nodegroup --cluster-name devops-eks --nodegroup-name noeuds --scaling-config minSize=1,maxSize=3,desiredSize=2 ...
+aws eks update-kubeconfig --name devops-eks
+kubectl get nodes
+```
+
+![Cluster et nœuds](screenshots/tp4-eks/01-cluster-noeuds.jpg)
+
+**Déploiement**
+
+React intègre l'adresse de l'API au moment du build. Le Service du serveur est donc créé en premier,
+puis l'image du client est construite avec son adresse publique et publiée sur ECR.
+
+```bash
+kubectl apply -f k8s-eks/
+kubectl get pods,svc
+```
+
+![Ressources](screenshots/tp4-eks/02-ressources.jpg)
+
+![Application](screenshots/tp4-eks/03-application.jpg)
+
+**Mise à l'échelle des Pods** : de 3 à 5 répliques, réparties sur les deux nœuds.
+
+```bash
+kubectl scale deployment server-deployment --replicas=5
+```
+
+![5 répliques](screenshots/tp4-eks/04-scaling-5.jpg)
+
+**Mise à l'échelle des nœuds** : une troisième machine EC2 rejoint le cluster.
+
+```bash
+aws eks update-nodegroup-config --cluster-name devops-eks --nodegroup-name noeuds --scaling-config desiredSize=3
+```
+
+![Trois nœuds](screenshots/tp4-eks/06-trois-noeuds.jpg)
+
+**Rolling update** : l'image du client passe de `v1` à `v2`. L'enregistrement est conservé.
+
+![Application v2](screenshots/tp4-eks/05-application-v2.jpg)
+
+**Observation** : les fichiers changent peu. Sur AWS, `LoadBalancer` crée une adresse publique, et on peut
+augmenter le nombre de Pods mais aussi le nombre de machines.
